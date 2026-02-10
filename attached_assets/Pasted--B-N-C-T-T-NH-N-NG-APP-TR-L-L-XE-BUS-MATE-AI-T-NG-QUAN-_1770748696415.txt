@@ -1,0 +1,184 @@
+# **BẢN ĐẶC TẢ TÍNH NĂNG: APP TRỢ LÝ LƠ XE (BUS MATE AI)**
+
+## **TỔNG QUAN ỨNG DỤNG**
+Ứng dụng hỗ trợ lơ xe quản lý thông tin hành khách và hàng hóa, số hóa tờ phơ giấy và tự động hóa nhắc nhở theo vị trí thực tế của xe.
+
+---
+
+## **1. MỤC TIÊU SẢN PHẨM**
+- Số hóa hoàn toàn tờ phơ giấy (hàng hóa & hành khách)
+- Tự động hóa việc nhắc nhở và quản lý lộ trình dựa trên vị trí GPS thực tế
+- Giảm thiểu sai sót, nâng cao hiệu quả công việc cho lơ xe
+
+---
+
+## **2. KIẾN TRÚC ỨNG DỤNG**
+
+### **Màn hình 1: DASHBOARD QUẢN LÝ LỘ TRÌNH**
+**Chế độ hiển thị:**
+- Card view sắp xếp theo thứ tự ưu tiên điểm dừng
+- Mỗi thẻ hiển thị:
+  - Tên khách/hàng
+  - Số điện thoại
+  - Số tiền cần thu
+  - Địa chỉ điểm đến
+  - Trạng thái: Chưa xử lý / Đã giao / Đã lên xe
+
+**Tính năng:**
+- Nút gạt "Đã hoàn thành" để ẩn các mục đã xong
+- Lọc theo: Hàng hóa / Hành khách / Tất cả
+- Tổng tiền cần thu hiển thị ở đầu màn hình
+- Kéo thả để sắp xếp thứ tự ưu tiên
+
+### **Màn hình 2: QUÉT CAMERA AI**
+**Chức năng chính:**
+- Sử dụng OCR để nhận diện thông tin từ tờ phơ
+- Tự động phân loại:
+  - **Phơ Hàng**: Có trọng lượng, số kiện, loại hàng
+  - **Phơ Khách**: Có số ghế, điểm đón/trả, số điện thoại
+
+**Các cột dữ liệu được trích xuất:**
+1. Tên hàng / Tên khách
+2. Người nhận / Số ghế
+3. Số điện thoại
+4. Cước phí
+5. Địa chỉ nhận/giao
+6. Ghi chú
+
+**Tính năng chỉnh sửa:**
+- Cho phép chạm vào từng ô để sửa lỗi OCR
+- Gợi ý sửa lỗi phổ biến (số 0 ↔ 8, 5 ↔ 6...)
+- Lưu tự động khi thoát màn hình
+
+### **Màn hình 3: THIẾT LẬP BÁO THỨC THÔNG MINH**
+**Cài đặt báo thức theo vị trí:**
+- Bán kính báo động: 1km, 2km, 5km, 10km (tùy chọn)
+- Cảnh báo trước khi đến điểm dừng
+
+**Chế độ cảnh báo:**
+- Âm thanh lớn (ưu tiên âm tần cao, dễ nghe trong môi trường ồn)
+- Rung mạnh
+- Thông báo trên màn hình khóa
+- Đèn flash hỗ trợ (nếu có)
+
+**Quản lý báo thức:**
+- Danh sách các điểm sẽ báo thức
+- Tắt/mở từng điểm riêng lẻ
+- Xem lịch sử cảnh báo
+
+---
+
+## **3. TÍNH NĂNG KỸ THUẬT CHI TIẾT**
+
+### **3.1. NHẬN DIỆN VÀ XỬ LÝ DỮ LIỆU**
+| Tính năng | Mô tả | Dữ liệu đầu vào |
+|-----------|-------|----------------|
+| **Bóc tách SĐT** | Tự động tìm chuỗi 10-11 số trong cột "Người nhận" | 0963xxx, 0355xxx, 0988xxx |
+| **Phân loại tự động** | Phân biệt hàng hóa vs hành khách dựa trên keywords | "kg", "tạ", "kiện" → Hàng<br>"ghế", "đón", "trả" → Khách |
+| **Tính toán cước phí** | Tổng hợp tự động các khoản tiền | 1.000k, 160k, 400k, 150.000đ |
+| **Chuẩn hóa địa chỉ** | Nhận diện và map địa chỉ với tọa độ GPS | "Lạng Sơn", "Bắc Ninh", "Huế" |
+
+### **3.2. ĐỊNH VỊ VÀ CẢNH BÁO**
+| Tính năng | Mô tả |
+|-----------|-------|
+| **Geofencing** | Tạo vùng ảo xung quanh điểm đến, kích hoạt cảnh báo khi vào vùng |
+| **Ước tính thời gian** | Dựa trên tốc độ di chuyển hiện tại và khoảng cách còn lại |
+| **Cảnh báo liên tục** | Nhắc lại nếu chưa xác nhận đã giao/xong |
+
+### **3.3. QUẢN LÝ DỮ LIỆU**
+| Tính năng | Mô tả |
+|-----------|-------|
+| **Ghi chú nhanh** | Thêm ghi chú bằng giọng nói/text cho từng mục |
+| **Xuất báo cáo** | Tổng hợp doanh thu, số lượng khách/hàng cuối ngày |
+| **Đồng bộ đám mây** | Lưu trữ dữ liệu, khôi phục khi đổi thiết bị |
+| **Chia sẻ thông tin** | Gửi thông tin cho tài xế/chủ xe qua Zalo/SMS |
+
+### **3.4. HỆ THỐNG THÔNG BÁO**
+| Loại thông báo | Kích hoạt khi | Hình thức |
+|----------------|---------------|-----------|
+| **Sắp đến điểm** | Còn 2km trước điểm dừng | Âm thanh + rung |
+| **Đến nơi** | Vào bán kính 500m | Âm thanh + thông báo màn hình |
+| **Quên xác nhận** | Quá điểm mà chưa bấm "Đã giao" | Nhắc nhở 3 phút/lần |
+| **Cảnh báo khẩn** | Khách quan trọng sắp bỏ lỡ | Gọi điện tự động |
+
+---
+
+## **4. YÊU CẦU KỸ THUẬT**
+
+### **4.1. CÔNG NGHỆ SỬ DỤNG**
+- **Frontend**: React Native (iOS & Android)
+- **Backend**: Node.js/Python
+- **Database**: Firebase Realtime Database
+- **OCR Engine**: Tesseract OCR + Custom trained model
+- **Maps & Location**: Google Maps API/Mapbox
+- **Push Notification**: Firebase Cloud Messaging
+
+### **4.2. QUYỀN TRUY CẬP CẦN THIẾT**
+1. Camera (quét phơ)
+2. Vị trí (GPS chính xác)
+3. Microphone (ghi chú thoại)
+4. Thông báo (push notification)
+5. Bộ nhớ (lưu ảnh phơ)
+
+### **4.3. XỬ LÝ OFFLINE**
+- Hoạt động được 80% tính năng khi mất mạng
+- Đồng bộ dữ liệu khi có kết nối lại
+- Cache bản đồ khu vực đang di chuyển
+
+---
+
+## **5. LUỒNG SỬ DỤNG CHÍNH**
+
+```
+1. KHỞI ĐỘNG
+   ↓
+2. QUÉT PHƠ GIẤY (Camera AI)
+   ↓
+3. KIỂM TRA & CHỈNH SỬA DỮ LIỆU
+   ↓
+4. TỰ ĐỘNG SẮP XẾP LỘ TRÌNH
+   ↓
+5. BẮT ĐẦU HÀNH TRÌNH
+   ↓
+6. NHẬN CẢNH BÁO THEO VỊ TRÍ
+   ↓
+7. XÁC NHẬN ĐÃ GIAO/ĐÓN
+   ↓
+8. XUẤT BÁO CÁO CUỐI NGÀY
+```
+
+---
+
+## **6. GIAO DIỆN & TRẢI NGHIỆM NGƯỜI DÙNG**
+
+### **Nguyên tắc thiết kế:**
+- Font chữ lớn, dễ đọc khi xe chạy
+- Màu sắc tương phản cao
+- Nút bấm lớn, dễ chạm
+- Tối ưu cho một tay thao tác
+- Chế độ ban đêm (tối màu)
+
+### **Hiệu suất:**
+- Khởi động dưới 3 giây
+- Phản hồi thao tác < 0.5s
+- Tiêu thụ pin tối ưu
+
+---
+
+## **7. KẾ HOẠCH PHÁT TRIỂN TƯƠNG LAI**
+
+### **Giai đoạn 2:**
+- Tích hợp thanh toán điện tử (thu tiền qua ví điện tử)
+- AI dự đoán thời gian đến chính xác hơn
+- Tích hợp với hệ thống đặt vé nhà xe
+
+### **Giai đoạn 3:**
+- Hỗ trợ đa phương tiện (xe khách, xe tải, taxi)
+- Báo cáo thống kê cho chủ xe
+- Hệ thống đánh giá khách hàng
+
+---
+
+**Phiên bản tài liệu:** 1.0  
+**Ngày cập nhật:** [Current Date]  
+**Đối tượng:** Developer, Product Manager, QA
