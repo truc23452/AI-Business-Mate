@@ -1,12 +1,64 @@
-// template
-const tintColorLight = "#2f95dc";
-
-export default {
+const Colors = {
   light: {
-    text: "#000",
-    background: "#fff",
-    tint: tintColorLight,
-    tabIconDefault: "#ccc",
-    tabIconSelected: tintColorLight,
+    primary: "#1B2838",
+    accent: "#FF6B35",
+    accentLight: "#FFF0E8",
+    success: "#27AE60",
+    successLight: "#E8F8EF",
+    warning: "#F39C12",
+    warningLight: "#FEF5E7",
+    danger: "#E74C3C",
+    dangerLight: "#FDEDEC",
+    background: "#F0F2F5",
+    card: "#FFFFFF",
+    cardBorder: "#E8ECF0",
+    text: "#1A1A2E",
+    textSecondary: "#6B7280",
+    textTertiary: "#9CA3AF",
+    tint: "#FF6B35",
+    tabIconDefault: "#9CA3AF",
+    tabIconSelected: "#FF6B35",
+    divider: "#E5E7EB",
+    inputBg: "#F9FAFB",
+    inputBorder: "#D1D5DB",
+    overlay: "rgba(0,0,0,0.5)",
+    cargo: "#3B82F6",
+    cargoLight: "#EFF6FF",
+    passenger: "#8B5CF6",
+    passengerLight: "#F5F3FF",
+  },
+  dark: {
+    primary: "#0F1923",
+    accent: "#FF6B35",
+    accentLight: "#2D1F17",
+    success: "#27AE60",
+    successLight: "#1A2E22",
+    warning: "#F39C12",
+    warningLight: "#2E2512",
+    danger: "#E74C3C",
+    dangerLight: "#2E1515",
+    background: "#0A0E14",
+    card: "#151C25",
+    cardBorder: "#1F2937",
+    text: "#F3F4F6",
+    textSecondary: "#9CA3AF",
+    textTertiary: "#6B7280",
+    tint: "#FF6B35",
+    tabIconDefault: "#6B7280",
+    tabIconSelected: "#FF6B35",
+    divider: "#1F2937",
+    inputBg: "#1F2937",
+    inputBorder: "#374151",
+    overlay: "rgba(0,0,0,0.7)",
+    cargo: "#60A5FA",
+    cargoLight: "#1E293B",
+    passenger: "#A78BFA",
+    passengerLight: "#1E1B2E",
   },
 };
+
+export default Colors;
+
+export function useThemeColors(colorScheme: "light" | "dark" | null | undefined) {
+  return Colors[colorScheme === "dark" ? "dark" : "light"];
+}
