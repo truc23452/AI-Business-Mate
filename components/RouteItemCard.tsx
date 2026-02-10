@@ -37,9 +37,15 @@ export default function RouteItemCard({ item, onToggleComplete, onDelete, onEdit
   const isCompleted = item.status === "completed";
   const isCargo = item.type === "cargo";
 
-  const handleCall = () => {
+  const handleCallReceiver = () => {
     if (item.phone) {
       Linking.openURL(`tel:${item.phone}`);
+    }
+  };
+
+  const handleCallSender = () => {
+    if (item.phoneSender) {
+      Linking.openURL(`tel:${item.phoneSender}`);
     }
   };
 
@@ -124,11 +130,20 @@ export default function RouteItemCard({ item, onToggleComplete, onDelete, onEdit
             </View>
           ) : null}
 
-          {item.address ? (
+          {item.pickupAddress ? (
             <View style={styles.infoRow}>
-              <Ionicons name="location-outline" size={14} color={colors.textSecondary} />
+              <Ionicons name="arrow-up-circle-outline" size={14} color={colors.cargo} />
               <Text style={[styles.infoText, { color: colors.textSecondary }]} numberOfLines={1}>
-                {item.address}
+                {item.pickupAddress}
+              </Text>
+            </View>
+          ) : null}
+
+          {item.deliveryAddress ? (
+            <View style={styles.infoRow}>
+              <Ionicons name="arrow-down-circle-outline" size={14} color={colors.accent} />
+              <Text style={[styles.infoText, { color: colors.textSecondary }]} numberOfLines={1}>
+                {item.deliveryAddress}
               </Text>
             </View>
           ) : null}
@@ -152,9 +167,15 @@ export default function RouteItemCard({ item, onToggleComplete, onDelete, onEdit
           </View>
 
           <View style={styles.actions}>
+            {isCargo && item.phoneSender ? (
+              <Pressable onPress={handleCallSender} hitSlop={8} style={styles.actionBtn}>
+                <Ionicons name="call-outline" size={20} color={colors.cargo} />
+              </Pressable>
+            ) : null}
+
             {item.phone ? (
-              <Pressable onPress={handleCall} hitSlop={8} style={styles.actionBtn}>
-                <Ionicons name="call-outline" size={20} color={colors.success} />
+              <Pressable onPress={handleCallReceiver} hitSlop={8} style={styles.actionBtn}>
+                <Ionicons name="call" size={20} color={colors.success} />
               </Pressable>
             ) : null}
 

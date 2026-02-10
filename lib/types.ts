@@ -8,8 +8,10 @@ export interface RouteItem {
   name: string;
   recipientOrSeat: string;
   phone: string;
+  phoneSender: string;
   fee: number;
-  address: string;
+  pickupAddress: string;
+  deliveryAddress: string;
   notes: string;
   status: ItemStatus;
   alertEnabled: boolean;

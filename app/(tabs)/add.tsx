@@ -11,7 +11,7 @@ import {
   Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Ionicons, MaterialCommunityIcons, Feather } from "@expo/vector-icons";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useThemeColors } from "@/constants/colors";
 import { useRoute } from "@/lib/route-context";
@@ -26,9 +26,11 @@ export default function AddScreen() {
   const [type, setType] = useState<ItemType>("cargo");
   const [name, setName] = useState("");
   const [recipientOrSeat, setRecipientOrSeat] = useState("");
+  const [phoneSender, setPhoneSender] = useState("");
   const [phone, setPhone] = useState("");
   const [fee, setFee] = useState("");
-  const [address, setAddress] = useState("");
+  const [pickupAddress, setPickupAddress] = useState("");
+  const [deliveryAddress, setDeliveryAddress] = useState("");
   const [notes, setNotes] = useState("");
   const [alertEnabled, setAlertEnabled] = useState(true);
   const [alertRadius, setAlertRadius] = useState(2);
@@ -41,9 +43,11 @@ export default function AddScreen() {
   const resetForm = useCallback(() => {
     setName("");
     setRecipientOrSeat("");
+    setPhoneSender("");
     setPhone("");
     setFee("");
-    setAddress("");
+    setPickupAddress("");
+    setDeliveryAddress("");
     setNotes("");
     setAlertEnabled(true);
     setAlertRadius(2);
@@ -70,9 +74,11 @@ export default function AddScreen() {
       type,
       name: name.trim(),
       recipientOrSeat: recipientOrSeat.trim(),
+      phoneSender: isCargo ? phoneSender.trim() : "",
       phone: phone.trim(),
       fee: parsedFee,
-      address: address.trim(),
+      pickupAddress: pickupAddress.trim(),
+      deliveryAddress: deliveryAddress.trim(),
       notes: notes.trim(),
       alertEnabled,
       alertRadius,
@@ -85,7 +91,7 @@ export default function AddScreen() {
     resetForm();
 
     Alert.alert("Thanh cong", `Da them ${isCargo ? "hang" : "khach"} "${name.trim()}"`);
-  }, [type, name, recipientOrSeat, phone, fee, address, notes, alertEnabled, alertRadius, addItem, resetForm, isCargo]);
+  }, [type, name, recipientOrSeat, phoneSender, phone, fee, pickupAddress, deliveryAddress, notes, alertEnabled, alertRadius, addItem, resetForm, isCargo]);
 
   const inputStyle = useCallback(
     (multiline?: boolean) => [
@@ -198,8 +204,33 @@ export default function AddScreen() {
           />
         </View>
 
-        <View style={styles.row}>
-          <View style={[styles.section, { flex: 1 }]}>
+        {isCargo ? (
+          <View style={styles.row}>
+            <View style={[styles.section, { flex: 1 }]}>
+              <Text style={[styles.label, { color: colors.textSecondary }]}>SDT nguoi gui</Text>
+              <TextInput
+                style={inputStyle()}
+                value={phoneSender}
+                onChangeText={setPhoneSender}
+                placeholder="0912345678"
+                placeholderTextColor={colors.textTertiary}
+                keyboardType="phone-pad"
+              />
+            </View>
+            <View style={[styles.section, { flex: 1 }]}>
+              <Text style={[styles.label, { color: colors.textSecondary }]}>SDT nguoi nhan</Text>
+              <TextInput
+                style={inputStyle()}
+                value={phone}
+                onChangeText={setPhone}
+                placeholder="0987654321"
+                placeholderTextColor={colors.textTertiary}
+                keyboardType="phone-pad"
+              />
+            </View>
+          </View>
+        ) : (
+          <View style={styles.section}>
             <Text style={[styles.label, { color: colors.textSecondary }]}>So dien thoai</Text>
             <TextInput
               style={inputStyle()}
@@ -210,27 +241,42 @@ export default function AddScreen() {
               keyboardType="phone-pad"
             />
           </View>
+        )}
 
-          <View style={[styles.section, { flex: 1 }]}>
-            <Text style={[styles.label, { color: colors.textSecondary }]}>Cuoc phi</Text>
-            <TextInput
-              style={inputStyle()}
-              value={fee}
-              onChangeText={setFee}
-              placeholder="VD: 150k, 1.5tr"
-              placeholderTextColor={colors.textTertiary}
-              keyboardType="numeric"
-            />
-          </View>
+        <View style={styles.section}>
+          <Text style={[styles.label, { color: colors.textSecondary }]}>Cuoc phi</Text>
+          <TextInput
+            style={inputStyle()}
+            value={fee}
+            onChangeText={setFee}
+            placeholder="VD: 150k, 1.5tr"
+            placeholderTextColor={colors.textTertiary}
+            keyboardType="numeric"
+          />
         </View>
 
         <View style={styles.section}>
-          <Text style={[styles.label, { color: colors.textSecondary }]}>Dia chi</Text>
+          <Text style={[styles.label, { color: colors.textSecondary }]}>
+            <Ionicons name="arrow-up-circle-outline" size={13} color={colors.cargo} /> Dia chi nhan
+          </Text>
           <TextInput
             style={inputStyle()}
-            value={address}
-            onChangeText={setAddress}
-            placeholder="VD: Lang Son, Bac Ninh..."
+            value={pickupAddress}
+            onChangeText={setPickupAddress}
+            placeholder={isCargo ? "Noi gui hang" : "Diem don khach"}
+            placeholderTextColor={colors.textTertiary}
+          />
+        </View>
+
+        <View style={styles.section}>
+          <Text style={[styles.label, { color: colors.textSecondary }]}>
+            <Ionicons name="arrow-down-circle-outline" size={13} color={colors.accent} /> Dia chi giao
+          </Text>
+          <TextInput
+            style={inputStyle()}
+            value={deliveryAddress}
+            onChangeText={setDeliveryAddress}
+            placeholder={isCargo ? "Noi giao hang" : "Diem tra khach"}
             placeholderTextColor={colors.textTertiary}
           />
         </View>

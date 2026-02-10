@@ -35,9 +35,11 @@ export default function EditItemScreen() {
 
   const [name, setName] = useState("");
   const [recipientOrSeat, setRecipientOrSeat] = useState("");
+  const [phoneSender, setPhoneSender] = useState("");
   const [phone, setPhone] = useState("");
   const [fee, setFee] = useState("");
-  const [address, setAddress] = useState("");
+  const [pickupAddress, setPickupAddress] = useState("");
+  const [deliveryAddress, setDeliveryAddress] = useState("");
   const [notes, setNotes] = useState("");
   const [alertEnabled, setAlertEnabled] = useState(true);
   const [alertRadius, setAlertRadius] = useState(2);
@@ -46,9 +48,11 @@ export default function EditItemScreen() {
     if (item) {
       setName(item.name);
       setRecipientOrSeat(item.recipientOrSeat);
+      setPhoneSender(item.phoneSender || "");
       setPhone(item.phone);
       setFee(formatFeeDisplay(item.fee));
-      setAddress(item.address);
+      setPickupAddress(item.pickupAddress || "");
+      setDeliveryAddress(item.deliveryAddress || "");
       setNotes(item.notes);
       setAlertEnabled(item.alertEnabled);
       setAlertRadius(item.alertRadius);
@@ -70,9 +74,11 @@ export default function EditItemScreen() {
     updateItem(id, {
       name: name.trim(),
       recipientOrSeat: recipientOrSeat.trim(),
+      phoneSender: phoneSender.trim(),
       phone: phone.trim(),
       fee: parseFee(fee),
-      address: address.trim(),
+      pickupAddress: pickupAddress.trim(),
+      deliveryAddress: deliveryAddress.trim(),
       notes: notes.trim(),
       alertEnabled,
       alertRadius,
@@ -82,7 +88,7 @@ export default function EditItemScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     }
     router.back();
-  }, [id, name, recipientOrSeat, phone, fee, address, notes, alertEnabled, alertRadius, updateItem]);
+  }, [id, name, recipientOrSeat, phoneSender, phone, fee, pickupAddress, deliveryAddress, notes, alertEnabled, alertRadius, updateItem]);
 
   const handleDelete = useCallback(() => {
     if (!id) return;
@@ -191,20 +197,41 @@ export default function EditItemScreen() {
           <TextInput style={inputStyle()} value={recipientOrSeat} onChangeText={setRecipientOrSeat} placeholderTextColor={colors.textTertiary} />
         </View>
 
-        <View style={styles.row}>
-          <View style={[styles.section, { flex: 1 }]}>
+        {isCargo ? (
+          <View style={styles.row}>
+            <View style={[styles.section, { flex: 1 }]}>
+              <Text style={[styles.label, { color: colors.textSecondary }]}>SDT nguoi gui</Text>
+              <TextInput style={inputStyle()} value={phoneSender} onChangeText={setPhoneSender} keyboardType="phone-pad" placeholderTextColor={colors.textTertiary} />
+            </View>
+            <View style={[styles.section, { flex: 1 }]}>
+              <Text style={[styles.label, { color: colors.textSecondary }]}>SDT nguoi nhan</Text>
+              <TextInput style={inputStyle()} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholderTextColor={colors.textTertiary} />
+            </View>
+          </View>
+        ) : (
+          <View style={styles.section}>
             <Text style={[styles.label, { color: colors.textSecondary }]}>So dien thoai</Text>
             <TextInput style={inputStyle()} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholderTextColor={colors.textTertiary} />
           </View>
-          <View style={[styles.section, { flex: 1 }]}>
-            <Text style={[styles.label, { color: colors.textSecondary }]}>Cuoc phi</Text>
-            <TextInput style={inputStyle()} value={fee} onChangeText={setFee} keyboardType="numeric" placeholderTextColor={colors.textTertiary} />
-          </View>
+        )}
+
+        <View style={styles.section}>
+          <Text style={[styles.label, { color: colors.textSecondary }]}>Cuoc phi</Text>
+          <TextInput style={inputStyle()} value={fee} onChangeText={setFee} keyboardType="numeric" placeholderTextColor={colors.textTertiary} />
         </View>
 
         <View style={styles.section}>
-          <Text style={[styles.label, { color: colors.textSecondary }]}>Dia chi</Text>
-          <TextInput style={inputStyle()} value={address} onChangeText={setAddress} placeholderTextColor={colors.textTertiary} />
+          <Text style={[styles.label, { color: colors.textSecondary }]}>
+            Dia chi nhan
+          </Text>
+          <TextInput style={inputStyle()} value={pickupAddress} onChangeText={setPickupAddress} placeholderTextColor={colors.textTertiary} placeholder={isCargo ? "Noi gui hang" : "Diem don khach"} />
+        </View>
+
+        <View style={styles.section}>
+          <Text style={[styles.label, { color: colors.textSecondary }]}>
+            Dia chi giao
+          </Text>
+          <TextInput style={inputStyle()} value={deliveryAddress} onChangeText={setDeliveryAddress} placeholderTextColor={colors.textTertiary} placeholder={isCargo ? "Noi giao hang" : "Diem tra khach"} />
         </View>
 
         <View style={styles.section}>
