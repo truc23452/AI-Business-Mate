@@ -16,6 +16,7 @@ import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { useThemeColors } from "@/constants/colors";
 import { useRoute } from "@/lib/route-context";
+import AddressPicker from "@/components/AddressPicker";
 
 function formatFeeDisplay(fee: number): string {
   if (fee >= 1000000) return (fee / 1000000).toFixed(1).replace(/\.0$/, "") + "tr";
@@ -224,14 +225,22 @@ export default function EditItemScreen() {
           <Text style={[styles.label, { color: colors.textSecondary }]}>
             Dia chi nhan
           </Text>
-          <TextInput style={inputStyle()} value={pickupAddress} onChangeText={setPickupAddress} placeholderTextColor={colors.textTertiary} placeholder={isCargo ? "Noi gui hang" : "Diem don khach"} />
+          <AddressPicker
+            value={pickupAddress}
+            onChangeText={setPickupAddress}
+            placeholder={isCargo ? "Noi gui hang" : "Diem don khach"}
+          />
         </View>
 
         <View style={styles.section}>
           <Text style={[styles.label, { color: colors.textSecondary }]}>
             Dia chi giao
           </Text>
-          <TextInput style={inputStyle()} value={deliveryAddress} onChangeText={setDeliveryAddress} placeholderTextColor={colors.textTertiary} placeholder={isCargo ? "Noi giao hang" : "Diem tra khach"} />
+          <AddressPicker
+            value={deliveryAddress}
+            onChangeText={setDeliveryAddress}
+            placeholder={isCargo ? "Noi giao hang" : "Diem tra khach"}
+          />
         </View>
 
         <View style={styles.section}>

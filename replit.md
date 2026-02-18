@@ -13,6 +13,7 @@ Bus conductor assistant app that helps manage passengers and cargo, digitize pap
 - `lib/types.ts` - Data types (RouteItem, DaySummary, FilterType)
 - `lib/route-context.tsx` - Main state management context
 - `lib/storage.ts` - AsyncStorage persistence layer
+- `lib/vietnam-address-data.ts` - Offline Vietnam address database (63 provinces, districts, wards)
 - `app/(tabs)/index.tsx` - Dashboard screen
 - `app/(tabs)/add.tsx` - Add new item screen
 - `app/(tabs)/alerts.tsx` - Location alerts screen
@@ -21,6 +22,7 @@ Bus conductor assistant app that helps manage passengers and cargo, digitize pap
 - `components/RouteItemCard.tsx` - Card component for items
 - `components/FilterBar.tsx` - Filter bar component
 - `components/SummaryHeader.tsx` - Summary stats header
+- `components/AddressPicker.tsx` - Vietnam address picker with province/district/ward cascade
 
 ## Features
 - Dashboard with card view of passengers/cargo
@@ -40,3 +42,6 @@ Bus conductor assistant app that helps manage passengers and cargo, digitize pap
 
 ## Recent Changes
 - Initial build: Full app with dashboard, add, alerts, report, and edit screens
+- Added offline Vietnam address data (63 provinces with districts and wards) for delivery address selection
+- Added AddressPicker component with cascading province > district > ward selection, search, and detail address input
+- Updated @isaacs/brace-expansion 5.0.0 -> 5.0.1 and tar 7.5.6 -> 7.5.7 for security

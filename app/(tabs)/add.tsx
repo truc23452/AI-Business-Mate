@@ -16,6 +16,7 @@ import * as Haptics from "expo-haptics";
 import { useThemeColors } from "@/constants/colors";
 import { useRoute } from "@/lib/route-context";
 import { ItemType } from "@/lib/types";
+import AddressPicker from "@/components/AddressPicker";
 
 export default function AddScreen() {
   const colorScheme = useColorScheme();
@@ -259,12 +260,10 @@ export default function AddScreen() {
           <Text style={[styles.label, { color: colors.textSecondary }]}>
             <Ionicons name="arrow-up-circle-outline" size={13} color={colors.cargo} /> Dia chi nhan
           </Text>
-          <TextInput
-            style={inputStyle()}
+          <AddressPicker
             value={pickupAddress}
             onChangeText={setPickupAddress}
             placeholder={isCargo ? "Noi gui hang" : "Diem don khach"}
-            placeholderTextColor={colors.textTertiary}
           />
         </View>
 
@@ -272,12 +271,10 @@ export default function AddScreen() {
           <Text style={[styles.label, { color: colors.textSecondary }]}>
             <Ionicons name="arrow-down-circle-outline" size={13} color={colors.accent} /> Dia chi giao
           </Text>
-          <TextInput
-            style={inputStyle()}
+          <AddressPicker
             value={deliveryAddress}
             onChangeText={setDeliveryAddress}
             placeholder={isCargo ? "Noi giao hang" : "Diem tra khach"}
-            placeholderTextColor={colors.textTertiary}
           />
         </View>
 
