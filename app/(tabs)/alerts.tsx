@@ -12,9 +12,11 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Location from "expo-location";
+import Constants from "expo-constants";
 import { useThemeColors } from "@/constants/colors";
 import { useRoute } from "@/lib/route-context";
-import { RouteItem } from "@/lib/types";
+import { AlertHistoryEntry, RouteItem } from "@/lib/types";
+import { loadAlertHistory } from "@/lib/storage";
 
 interface AlertItemProps {
   item: RouteItem;
@@ -41,9 +43,9 @@ function AlertItem({ item, onToggleAlert, onChangeRadius, colors }: AlertItemPro
             <Text style={[styles.alertName, { color: colors.text }]} numberOfLines={1}>
               {item.name}
             </Text>
-            {item.address ? (
+            {item.deliveryAddress ? (
               <Text style={[styles.alertAddress, { color: colors.textSecondary }]} numberOfLines={1}>
-                {item.address}
+                {item.deliveryAddress}
               </Text>
             ) : null}
           </View>
@@ -95,6 +97,10 @@ export default function AlertsScreen() {
   const insets = useSafeAreaInsets();
   const { items, toggleAlert, updateItem } = useRoute();
   const [locationStatus, setLocationStatus] = useState<string>("checking");
+  const [history, setHistory] = useState<AlertHistoryEntry[]>([]);
+  const [showHistory, setShowHistory] = useState(false);
+  const [showDebug, setShowDebug] = useState(false);
+  const [loadingHistory, setLoadingHistory] = useState(false);
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
 
@@ -105,9 +111,15 @@ export default function AlertsScreen() {
     checkLocationPermission();
   }, []);
 
+  // refresh history effect is placed after its declaration to satisfy TS
+
   const checkLocationPermission = async () => {
     if (Platform.OS === "web") {
       setLocationStatus("web");
+      return;
+    }
+    if (Constants.appOwnership === "expo") {
+      setLocationStatus("expo");
       return;
     }
     try {
@@ -117,6 +129,21 @@ export default function AlertsScreen() {
       setLocationStatus("error");
     }
   };
+
+  const refreshHistory = useCallback(async () => {
+    setLoadingHistory(true);
+    try {
+      const entries = await loadAlertHistory();
+      const sorted = [...entries].sort((a, b) => b.createdAt - a.createdAt);
+      setHistory(sorted);
+    } finally {
+      setLoadingHistory(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshHistory();
+  }, [refreshHistory]);
 
   const requestPermission = async () => {
     if (Platform.OS === "web") return;
@@ -193,7 +220,114 @@ export default function AlertsScreen() {
             {locationStatus === "granted" || locationStatus === "web" ? "GPS bat" : "GPS tat"}
           </Text>
         </View>
+        <Pressable
+          onPress={() => setShowDebug((v) => !v)}
+          style={styles.debugToggle}
+        >
+          <Ionicons name="bug-outline" size={16} color={colors.textSecondary} />
+          <Text style={[styles.statusText, { color: colors.textSecondary }]}>
+            Debug
+          </Text>
+        </Pressable>
       </View>
+
+      {showDebug && (
+        <View style={[styles.debugPanel, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+          <Text style={[styles.debugText, { color: colors.textSecondary }]}>
+            GPS: {locationStatus}
+          </Text>
+          <Text style={[styles.debugText, { color: colors.textSecondary }]}>
+            Diem dang bat: {enabledAlerts.length}
+          </Text>
+          <Text style={[styles.debugText, { color: colors.textSecondary }]}>
+            So lan canh bao: {history.length}
+          </Text>
+          <Text style={[styles.debugText, { color: colors.textSecondary }]}>
+            Lan gan nhat:{" "}
+            {history[0]
+              ? new Date(history[0].createdAt).toLocaleTimeString("vi-VN", {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })
+              : "Chua co"}
+          </Text>
+        </View>
+      )}
+
+      <View style={[styles.historyHeader, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+        <Pressable
+          style={styles.historyTitleRow}
+          onPress={() => setShowHistory((v) => !v)}
+        >
+          <Ionicons name="time-outline" size={18} color={colors.accent} />
+          <Text style={[styles.historyTitle, { color: colors.text }]}>
+            Lich su canh bao
+          </Text>
+          <Text style={[styles.historyCount, { color: colors.textSecondary }]}>
+            {history.length}
+          </Text>
+        </Pressable>
+        <Pressable
+          onPress={refreshHistory}
+          disabled={loadingHistory}
+          style={styles.historyRefreshBtn}
+        >
+          <Ionicons
+            name="refresh"
+            size={16}
+            color={loadingHistory ? colors.textTertiary : colors.textSecondary}
+          />
+        </Pressable>
+      </View>
+
+      {showHistory && (
+        <View style={[styles.historyList, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+          {history.length === 0 ? (
+            <Text style={[styles.historyEmptyText, { color: colors.textSecondary }]}>
+              Chua co canh bao nao
+            </Text>
+          ) : (
+            history.slice(0, 20).map((entry) => {
+              const time = new Date(entry.createdAt).toLocaleTimeString("vi-VN", {
+                hour: "2-digit",
+                minute: "2-digit",
+              });
+              const isCargo = entry.itemType === "cargo";
+              const iconName = isCargo ? "cube-outline" : "person-outline";
+              const distanceKm = entry.distanceKm;
+              const distanceText =
+                distanceKm < 1
+                  ? Math.round(distanceKm * 1000) + "m"
+                  : distanceKm.toFixed(1).replace(/\.0$/, "") + "km";
+              return (
+                <View key={entry.id} style={styles.historyItem}>
+                  <View style={styles.historyItemLeft}>
+                    <Ionicons
+                      name={iconName}
+                      size={18}
+                      color={isCargo ? colors.cargo : colors.passenger}
+                    />
+                    <View style={styles.historyItemText}>
+                      <Text
+                        style={[styles.historyItemTitle, { color: colors.text }]}
+                        numberOfLines={1}
+                      >
+                        {entry.itemName}
+                      </Text>
+                      <Text
+                        style={[styles.historyItemSubtitle, { color: colors.textSecondary }]}
+                        numberOfLines={1}
+                      >
+                        Cach {distanceText} • {time}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+              );
+            })
+          )}
+        </View>
+      )}
 
       <FlatList
         data={pendingItems}
@@ -286,6 +420,22 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: "Inter_400Regular",
   },
+  debugToggle: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  debugPanel: {
+    marginHorizontal: 16,
+    marginTop: 8,
+    padding: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  debugText: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+  },
   listContent: {
     paddingTop: 12,
     paddingHorizontal: 16,
@@ -339,6 +489,68 @@ const styles = StyleSheet.create({
   radiusTextSmall: {
     fontSize: 13,
     fontFamily: "Inter_600SemiBold",
+  },
+  historyHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginHorizontal: 16,
+    marginTop: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  historyTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  historyTitle: {
+    fontSize: 14,
+    fontFamily: "Inter_600SemiBold",
+  },
+  historyCount: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+  },
+  historyRefreshBtn: {
+    padding: 4,
+  },
+  historyList: {
+    marginHorizontal: 16,
+    marginTop: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    gap: 6,
+  },
+  historyEmptyText: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+  },
+  historyItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 6,
+  },
+  historyItemLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flex: 1,
+  },
+  historyItemText: {
+    flex: 1,
+  },
+  historyItemTitle: {
+    fontSize: 14,
+    fontFamily: "Inter_500Medium",
+  },
+  historyItemSubtitle: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
   },
   emptyContainer: {
     alignItems: "center",

@@ -17,6 +17,8 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useThemeColors } from "@/constants/colors";
 import { useRoute } from "@/lib/route-context";
 import AddressPicker from "@/components/AddressPicker";
+import { geocodeAddress } from "@/lib/geocoding";
+import MapLocationPicker from "@/components/MapLocationPicker";
 
 function formatFeeDisplay(fee: number): string {
   if (fee >= 1000000) return (fee / 1000000).toFixed(1).replace(/\.0$/, "") + "tr";
@@ -44,21 +46,74 @@ export default function EditItemScreen() {
   const [notes, setNotes] = useState("");
   const [alertEnabled, setAlertEnabled] = useState(true);
   const [alertRadius, setAlertRadius] = useState(2);
+  const [latitude, setLatitude] = useState("");
+  const [longitude, setLongitude] = useState("");
+  const [mapPickerVisible, setMapPickerVisible] = useState(false);
+  const [activeLocationType, setActiveLocationType] = useState<"pickup" | "delivery">("delivery");
+  const [pickupLat, setPickupLat] = useState("");
+  const [pickupLon, setPickupLon] = useState("");
+  const [deliveryLat, setDeliveryLat] = useState("");
+  const [deliveryLon, setDeliveryLon] = useState("");
 
   useEffect(() => {
-    if (item) {
-      setName(item.name);
-      setRecipientOrSeat(item.recipientOrSeat);
-      setPhoneSender(item.phoneSender || "");
-      setPhone(item.phone);
-      setFee(formatFeeDisplay(item.fee));
-      setPickupAddress(item.pickupAddress || "");
-      setDeliveryAddress(item.deliveryAddress || "");
-      setNotes(item.notes);
-      setAlertEnabled(item.alertEnabled);
-      setAlertRadius(item.alertRadius);
+    if (!item) {
+      return;
     }
-  }, [item?.id]);
+    setName(item.name);
+    setRecipientOrSeat(item.recipientOrSeat);
+    setPhoneSender(item.phoneSender || "");
+    setPhone(item.phone);
+    setFee(formatFeeDisplay(item.fee));
+    setPickupAddress(item.pickupAddress || "");
+    setDeliveryAddress(item.deliveryAddress || "");
+    setNotes(item.notes);
+    setAlertEnabled(item.alertEnabled);
+    setAlertRadius(item.alertRadius);
+    if (typeof item.pickupLatitude === "number") {
+      setPickupLat(item.pickupLatitude.toString());
+    }
+    if (typeof item.pickupLongitude === "number") {
+      setPickupLon(item.pickupLongitude.toString());
+    }
+    if (typeof item.latitude === "number") {
+      const latStr = item.latitude.toString();
+      setLatitude(latStr);
+      setDeliveryLat(latStr);
+    }
+    if (typeof item.longitude === "number") {
+      const lonStr = item.longitude.toString();
+      setLongitude(lonStr);
+      setDeliveryLon(lonStr);
+    }
+  }, [item]);
+
+  useEffect(() => {
+    const t = setTimeout(async () => {
+      const q = deliveryAddress.trim();
+      if (!q) return;
+      const geo = await geocodeAddress(q);
+      if (geo) {
+        setLatitude(geo.latitude.toFixed(6));
+        setLongitude(geo.longitude.toFixed(6));
+        setDeliveryLat(geo.latitude.toFixed(6));
+        setDeliveryLon(geo.longitude.toFixed(6));
+      }
+    }, 500);
+    return () => clearTimeout(t);
+  }, [deliveryAddress]);
+
+  useEffect(() => {
+    const t = setTimeout(async () => {
+      const q = pickupAddress.trim();
+      if (!q) return;
+      const geo = await geocodeAddress(q);
+      if (geo) {
+        setPickupLat(geo.latitude.toFixed(6));
+        setPickupLon(geo.longitude.toFixed(6));
+      }
+    }, 500);
+    return () => clearTimeout(t);
+  }, [pickupAddress]);
 
   const parseFee = (raw: string): number => {
     const cleaned = raw.replace(/[^0-9.]/g, "");
@@ -69,8 +124,19 @@ export default function EditItemScreen() {
     return num;
   };
 
-  const handleSave = useCallback(() => {
+  const handleSave = useCallback(async () => {
     if (!name.trim() || !id) return;
+
+    let lat = latitude.trim() ? parseFloat(latitude.trim()) : undefined;
+    let lon = longitude.trim() ? parseFloat(longitude.trim()) : undefined;
+
+    if ((lat === undefined || Number.isNaN(lat) || lon === undefined || Number.isNaN(lon)) && deliveryAddress.trim()) {
+      const geo = await geocodeAddress(deliveryAddress.trim());
+      if (geo) {
+        lat = geo.latitude;
+        lon = geo.longitude;
+      }
+    }
 
     updateItem(id, {
       name: name.trim(),
@@ -83,13 +149,17 @@ export default function EditItemScreen() {
       notes: notes.trim(),
       alertEnabled,
       alertRadius,
+      pickupLatitude: pickupLat.trim() ? parseFloat(pickupLat.trim()) : undefined,
+      pickupLongitude: pickupLon.trim() ? parseFloat(pickupLon.trim()) : undefined,
+      latitude: lat,
+      longitude: lon,
     });
 
     if (Platform.OS !== "web") {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     }
     router.back();
-  }, [id, name, recipientOrSeat, phoneSender, phone, fee, pickupAddress, deliveryAddress, notes, alertEnabled, alertRadius, updateItem]);
+  }, [id, name, recipientOrSeat, phoneSender, phone, fee, pickupAddress, deliveryAddress, notes, alertEnabled, alertRadius, latitude, longitude, pickupLat, pickupLon, updateItem]);
 
   const handleDelete = useCallback(() => {
     if (!id) return;
@@ -244,6 +314,100 @@ export default function EditItemScreen() {
         </View>
 
         <View style={styles.section}>
+          <Text style={[styles.label, { color: colors.textSecondary }]}>
+            Toa do diem canh bao (lat, lon)
+          </Text>
+          <View style={styles.locationTypeRow}>
+            <Pressable
+              onPress={() => setActiveLocationType("pickup")}
+              style={[
+                styles.locationTypeChip,
+                {
+                  backgroundColor:
+                    activeLocationType === "pickup" ? colors.accent : colors.inputBg,
+                  borderColor:
+                    activeLocationType === "pickup" ? colors.accent : colors.inputBorder,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.locationTypeText,
+                  { color: activeLocationType === "pickup" ? "#fff" : colors.textSecondary },
+                ]}
+              >
+                Dia chi nhan
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setActiveLocationType("delivery")}
+              style={[
+                styles.locationTypeChip,
+                {
+                  backgroundColor:
+                    activeLocationType === "delivery" ? colors.accent : colors.inputBg,
+                  borderColor:
+                    activeLocationType === "delivery" ? colors.accent : colors.inputBorder,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.locationTypeText,
+                  {
+                    color:
+                      activeLocationType === "delivery" ? "#fff" : colors.textSecondary,
+                  },
+                ]}
+              >
+                Dia chi giao
+              </Text>
+            </Pressable>
+          </View>
+          <Text style={[styles.locationTypeHint, { color: colors.textSecondary }]}>
+            Dang chon tren ban do cho:{" "}
+            {activeLocationType === "pickup" ? "Dia chi nhan" : "Dia chi giao"}
+          </Text>
+          <View style={styles.row}>
+            <View style={[styles.section, { flex: 1, marginBottom: 0 }]}>
+              <TextInput
+                style={inputStyle()}
+                value={latitude}
+                onChangeText={setLatitude}
+                placeholderTextColor={colors.textTertiary}
+                keyboardType="numeric"
+              />
+            </View>
+            <View style={[styles.section, { flex: 1, marginBottom: 0 }]}>
+              <TextInput
+                style={inputStyle()}
+                value={longitude}
+                onChangeText={setLongitude}
+                placeholderTextColor={colors.textTertiary}
+                keyboardType="numeric"
+              />
+            </View>
+          </View>
+          <Pressable
+            onPress={() => setMapPickerVisible(true)}
+            style={({ pressed }) => [
+              styles.saveBtn,
+              {
+                backgroundColor: colors.card,
+                opacity: pressed ? 0.9 : 1,
+                borderWidth: 1,
+                borderColor: colors.inputBorder,
+              },
+            ]}
+          >
+            <Ionicons name="map-outline" size={18} color={colors.accent} />
+            <Text style={[styles.saveBtnText, { color: colors.textSecondary }]}>
+              Chon tren ban do
+            </Text>
+          </Pressable>
+        </View>
+
+        <View style={styles.section}>
           <Text style={[styles.label, { color: colors.textSecondary }]}>Ghi chu</Text>
           <TextInput style={inputStyle(true)} value={notes} onChangeText={setNotes} multiline numberOfLines={3} placeholderTextColor={colors.textTertiary} />
         </View>
@@ -289,6 +453,43 @@ export default function EditItemScreen() {
           <Text style={styles.saveBtnText}>Luu thay doi</Text>
         </Pressable>
       </ScrollView>
+      <MapLocationPicker
+        visible={mapPickerVisible}
+        onClose={() => setMapPickerVisible(false)}
+        locationType={activeLocationType}
+        initialLatitude={
+          activeLocationType === "pickup"
+            ? pickupLat.trim()
+              ? parseFloat(pickupLat)
+              : undefined
+            : deliveryLat.trim()
+            ? parseFloat(deliveryLat)
+            : undefined
+        }
+        initialLongitude={
+          activeLocationType === "pickup"
+            ? pickupLon.trim()
+              ? parseFloat(pickupLon)
+              : undefined
+            : deliveryLon.trim()
+            ? parseFloat(deliveryLon)
+            : undefined
+        }
+        onSelect={(lat, lon) => {
+          const latStr = lat.toFixed(6);
+          const lonStr = lon.toFixed(6);
+          if (activeLocationType === "pickup") {
+            setPickupLat(latStr);
+            setPickupLon(lonStr);
+          } else {
+            setDeliveryLat(latStr);
+            setDeliveryLon(lonStr);
+            setLatitude(latStr);
+            setLongitude(lonStr);
+          }
+          setMapPickerVisible(false);
+        }}
+      />
     </View>
   );
 }
@@ -392,5 +593,26 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontSize: 17,
     fontFamily: "Inter_700Bold",
+  },
+  locationTypeRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginTop: 6,
+    marginBottom: 4,
+  },
+  locationTypeChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  locationTypeText: {
+    fontSize: 12,
+    fontFamily: "Inter_500Medium",
+  },
+  locationTypeHint: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    marginBottom: 4,
   },
 });

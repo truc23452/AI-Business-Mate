@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useEffect } from "react";
 import {
   StyleSheet,
   View,
@@ -13,10 +13,15 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import * as Location from "expo-location";
+import Constants from "expo-constants";
+import { geocodeAddress } from "@/lib/geocoding";
 import { useThemeColors } from "@/constants/colors";
 import { useRoute } from "@/lib/route-context";
-import { ItemType } from "@/lib/types";
+import { ItemType, SavedLocation } from "@/lib/types";
+import { loadSavedLocations, upsertSavedLocation } from "@/lib/storage";
 import AddressPicker from "@/components/AddressPicker";
+import MapLocationPicker from "@/components/MapLocationPicker";
 
 export default function AddScreen() {
   const colorScheme = useColorScheme();
@@ -35,11 +40,24 @@ export default function AddScreen() {
   const [notes, setNotes] = useState("");
   const [alertEnabled, setAlertEnabled] = useState(true);
   const [alertRadius, setAlertRadius] = useState(2);
+  const [latitude, setLatitude] = useState("");
+  const [longitude, setLongitude] = useState("");
+  const [savedLocations, setSavedLocations] = useState<SavedLocation[]>([]);
+  const [mapPickerVisible, setMapPickerVisible] = useState(false);
+  const [pickupLat, setPickupLat] = useState("");
+  const [pickupLon, setPickupLon] = useState("");
 
   const isCargo = type === "cargo";
   const webTopInset = Platform.OS === "web" ? 67 : 0;
 
   const radiusOptions = [1, 2, 5, 10];
+
+  useEffect(() => {
+    loadSavedLocations().then((locs) => {
+      const sorted = [...locs].sort((a, b) => b.lastUsedAt - a.lastUsedAt);
+      setSavedLocations(sorted);
+    });
+  }, []);
 
   const resetForm = useCallback(() => {
     setName("");
@@ -52,7 +70,37 @@ export default function AddScreen() {
     setNotes("");
     setAlertEnabled(true);
     setAlertRadius(2);
+    setLatitude("");
+    setLongitude("");
+    setPickupLat("");
+    setPickupLon("");
   }, []);
+
+  useEffect(() => {
+    const t = setTimeout(async () => {
+      const q = deliveryAddress.trim();
+      if (!q) return;
+      const geo = await geocodeAddress(q);
+      if (geo) {
+        setLatitude(geo.latitude.toFixed(6));
+        setLongitude(geo.longitude.toFixed(6));
+      }
+    }, 500);
+    return () => clearTimeout(t);
+  }, [deliveryAddress]);
+
+  useEffect(() => {
+    const t = setTimeout(async () => {
+      const q = pickupAddress.trim();
+      if (!q) return;
+      const geo = await geocodeAddress(q);
+      if (geo) {
+        setPickupLat(geo.latitude.toFixed(6));
+        setPickupLon(geo.longitude.toFixed(6));
+      }
+    }, 500);
+    return () => clearTimeout(t);
+  }, [pickupAddress]);
 
   const parseFee = (raw: string): number => {
     const cleaned = raw.replace(/[^0-9.]/g, "");
@@ -63,13 +111,23 @@ export default function AddScreen() {
     return num;
   };
 
-  const handleSubmit = useCallback(() => {
+  const handleSubmit = useCallback(async () => {
     if (!name.trim()) {
       Alert.alert("Thieu thong tin", "Vui long nhap ten hang/khach");
       return;
     }
 
     const parsedFee = parseFee(fee);
+    let lat = latitude.trim() ? parseFloat(latitude.trim()) : undefined;
+    let lon = longitude.trim() ? parseFloat(longitude.trim()) : undefined;
+
+    if ((lat === undefined || Number.isNaN(lat) || lon === undefined || Number.isNaN(lon)) && deliveryAddress.trim()) {
+      const geo = await geocodeAddress(deliveryAddress.trim());
+      if (geo) {
+        lat = geo.latitude;
+        lon = geo.longitude;
+      }
+    }
 
     addItem({
       type,
@@ -83,7 +141,22 @@ export default function AddScreen() {
       notes: notes.trim(),
       alertEnabled,
       alertRadius,
+      pickupLatitude: pickupLat.trim() ? parseFloat(pickupLat.trim()) : undefined,
+      pickupLongitude: pickupLon.trim() ? parseFloat(pickupLon.trim()) : undefined,
+      latitude: lat,
+      longitude: lon,
     });
+
+    if (lat !== undefined && !Number.isNaN(lat) && lon !== undefined && !Number.isNaN(lon) && deliveryAddress.trim()) {
+      await upsertSavedLocation({
+        label: deliveryAddress.trim(),
+        latitude: lat,
+        longitude: lon,
+      });
+      const locs = await loadSavedLocations();
+      const sorted = [...locs].sort((a, b) => b.lastUsedAt - a.lastUsedAt);
+      setSavedLocations(sorted);
+    }
 
     if (Platform.OS !== "web") {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -92,7 +165,7 @@ export default function AddScreen() {
     resetForm();
 
     Alert.alert("Thanh cong", `Da them ${isCargo ? "hang" : "khach"} "${name.trim()}"`);
-  }, [type, name, recipientOrSeat, phoneSender, phone, fee, pickupAddress, deliveryAddress, notes, alertEnabled, alertRadius, addItem, resetForm, isCargo]);
+  }, [type, name, recipientOrSeat, phoneSender, phone, fee, pickupAddress, deliveryAddress, notes, alertEnabled, alertRadius, latitude, longitude, pickupLat, pickupLon, addItem, resetForm, isCargo]);
 
   const inputStyle = useCallback(
     (multiline?: boolean) => [
@@ -278,6 +351,133 @@ export default function AddScreen() {
           />
         </View>
 
+        {savedLocations.length > 0 && (
+          <View style={styles.section}>
+            <Text style={[styles.label, { color: colors.textSecondary }]}>
+              Dia diem da dung gan day
+            </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.suggestionsRow}
+            >
+              {savedLocations.slice(0, 6).map((loc) => (
+                <Pressable
+                  key={loc.id}
+                  onPress={() => {
+                    setDeliveryAddress(loc.label);
+                    setLatitude(loc.latitude.toString());
+                    setLongitude(loc.longitude.toString());
+                  }}
+                  style={({ pressed }) => [
+                    styles.suggestionChip,
+                    {
+                      backgroundColor: colors.inputBg,
+                      borderColor: colors.inputBorder,
+                      opacity: pressed ? 0.8 : 1,
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name="location-outline"
+                    size={14}
+                    color={colors.accent}
+                  />
+                  <Text
+                    style={[styles.suggestionText, { color: colors.textSecondary }]}
+                    numberOfLines={1}
+                  >
+                    {loc.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        )}
+
+        <View style={styles.section}>
+          <Text style={[styles.label, { color: colors.textSecondary }]}>
+            Toa do diem canh bao (lat, lon)
+          </Text>
+          <View style={styles.row}>
+            <View style={[styles.section, { flex: 1, marginBottom: 0 }]}>
+              <TextInput
+                style={inputStyle()}
+                value={latitude}
+                onChangeText={setLatitude}
+                placeholder="Vi do (VD: 21.03)"
+                placeholderTextColor={colors.textTertiary}
+                keyboardType="numeric"
+              />
+            </View>
+            <View style={[styles.section, { flex: 1, marginBottom: 0 }]}>
+              <TextInput
+                style={inputStyle()}
+                value={longitude}
+                onChangeText={setLongitude}
+                placeholder="Kinh do (VD: 105.85)"
+                placeholderTextColor={colors.textTertiary}
+                keyboardType="numeric"
+              />
+            </View>
+          </View>
+          <Pressable
+            onPress={async () => {
+              try {
+                if (Constants.appOwnership === "expo") {
+                  Alert.alert(
+                    "Can Development Build",
+                    "Expo Go gioi han quyen vi tri tren iOS. Vui long dung Development Build de lay vi tri."
+                  );
+                  return;
+                }
+                const { status } = await Location.getForegroundPermissionsAsync();
+                if (status !== "granted") {
+                  const req = await Location.requestForegroundPermissionsAsync();
+                  if (req.status !== "granted") {
+                    Alert.alert("Can quyen vi tri", "Khong the lay vi tri hien tai");
+                    return;
+                  }
+                }
+                const pos = await Location.getCurrentPositionAsync({});
+                setLatitude(pos.coords.latitude.toFixed(6));
+                setLongitude(pos.coords.longitude.toFixed(6));
+              } catch {
+                Alert.alert("Loi", "Khong lay duoc vi tri hien tai");
+              }
+            }}
+            style={({ pressed }) => [
+              styles.useCurrentLocationBtn,
+              {
+                backgroundColor: colors.inputBg,
+                borderColor: colors.inputBorder,
+                opacity: pressed ? 0.8 : 1,
+              },
+            ]}
+          >
+            <Ionicons name="locate-outline" size={16} color={colors.accent} />
+            <Text style={[styles.useCurrentLocationText, { color: colors.textSecondary }]}>
+              Dung vi tri hien tai lam diem canh bao
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => setMapPickerVisible(true)}
+            style={({ pressed }) => [
+              styles.useCurrentLocationBtn,
+              {
+                backgroundColor: colors.card,
+                borderColor: colors.inputBorder,
+                opacity: pressed ? 0.8 : 1,
+              },
+            ]}
+          >
+            <Ionicons name="map-outline" size={16} color={colors.accent} />
+            <Text style={[styles.useCurrentLocationText, { color: colors.textSecondary }]}>
+              Chon tren ban do
+            </Text>
+          </Pressable>
+        </View>
+
         <View style={styles.section}>
           <Text style={[styles.label, { color: colors.textSecondary }]}>Ghi chu</Text>
           <TextInput
@@ -337,6 +537,18 @@ export default function AddScreen() {
           <Text style={styles.submitText}>Them {isCargo ? "hang" : "khach"}</Text>
         </Pressable>
       </ScrollView>
+      <MapLocationPicker
+        visible={mapPickerVisible}
+        onClose={() => setMapPickerVisible(false)}
+        locationType="delivery"
+        initialLatitude={latitude.trim() ? parseFloat(latitude.trim()) : undefined}
+        initialLongitude={longitude.trim() ? parseFloat(longitude.trim()) : undefined}
+        onSelect={(lat, lon) => {
+          setLatitude(lat.toFixed(6));
+          setLongitude(lon.toFixed(6));
+          setMapPickerVisible(false);
+        }}
+      />
     </View>
   );
 }
@@ -445,5 +657,38 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontSize: 17,
     fontFamily: "Inter_700Bold",
+  },
+  suggestionsRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  suggestionChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    marginRight: 8,
+    gap: 6,
+  },
+  suggestionText: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    maxWidth: 160,
+  },
+  useCurrentLocationBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingVertical: 10,
+    marginTop: 8,
+  },
+  useCurrentLocationText: {
+    fontSize: 13,
+    fontFamily: "Inter_600SemiBold",
   },
 });

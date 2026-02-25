@@ -13,7 +13,6 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons, Feather } from "@expo/vector-icons";
-import * as Haptics from "expo-haptics";
 import { useThemeColors } from "@/constants/colors";
 import { useRoute } from "@/lib/route-context";
 import { RouteItem } from "@/lib/types";
@@ -38,8 +37,6 @@ export default function DashboardScreen() {
     pendingFee,
     collectedFee,
     items,
-    isLoading,
-    clearCompleted,
   } = useRoute();
 
   const [refreshing, setRefreshing] = useState(false);
@@ -125,7 +122,7 @@ export default function DashboardScreen() {
           Chua co muc nao
         </Text>
         <Text style={[styles.emptyText, { color: colors.textTertiary }]}>
-          Bam "+" de them hang hoa hoac hanh khach
+          Bam nut + de them hang hoa hoac hanh khach
         </Text>
       </View>
     ),
@@ -159,6 +156,15 @@ export default function DashboardScreen() {
             ]}
           >
             <Ionicons name="bar-chart-outline" size={20} color={colors.accent} />
+          </Pressable>
+          <Pressable
+            onPress={() => router.push("/saved-locations")}
+            style={({ pressed }) => [
+              styles.reportBtn,
+              { backgroundColor: colors.inputBg, opacity: pressed ? 0.7 : 1, marginLeft: 8 },
+            ]}
+          >
+            <Ionicons name="location-outline" size={20} color={colors.textSecondary} />
           </Pressable>
         </View>
       </View>

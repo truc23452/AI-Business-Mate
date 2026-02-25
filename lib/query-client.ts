@@ -5,16 +5,16 @@ import { QueryClient, QueryFunction } from "@tanstack/react-query";
  * Gets the base URL for the Express API server (e.g., "http://localhost:3000")
  * @returns {string} The API base URL
  */
-export function getApiUrl(): string {
-  let host = process.env.EXPO_PUBLIC_DOMAIN;
-
-  if (!host) {
-    throw new Error("EXPO_PUBLIC_DOMAIN is not set");
+export function getApiUrl(): string | null {
+  const host = process.env.EXPO_PUBLIC_DOMAIN;
+  if (host && typeof host === "string" && host.length > 0) {
+    const url = new URL(`https://${host}`);
+    return url.href;
   }
-
-  let url = new URL(`https://${host}`);
-
-  return url.href;
+  if (typeof window !== "undefined" && window.location?.origin) {
+    return window.location.origin + "/";
+  }
+  return null;
 }
 
 async function throwIfResNotOk(res: Response) {
@@ -30,6 +30,9 @@ export async function apiRequest(
   data?: unknown | undefined,
 ): Promise<Response> {
   const baseUrl = getApiUrl();
+  if (!baseUrl) {
+    throw new Error("API base URL is not configured");
+  }
   const url = new URL(route, baseUrl);
 
   const res = await fetch(url.toString(), {
@@ -50,6 +53,9 @@ export const getQueryFn: <T>(options: {
   ({ on401: unauthorizedBehavior }) =>
   async ({ queryKey }) => {
     const baseUrl = getApiUrl();
+    if (!baseUrl) {
+      throw new Error("API base URL is not configured");
+    }
     const url = new URL(queryKey.join("/") as string, baseUrl);
 
     const res = await fetch(url.toString(), {

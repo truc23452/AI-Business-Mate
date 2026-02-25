@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useMemo, useState, useCallback } from "react";
 import {
   StyleSheet,
   View,
@@ -6,6 +6,7 @@ import {
   ScrollView,
   Pressable,
   Platform,
+  Alert,
   useColorScheme,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -13,6 +14,13 @@ import { Ionicons, MaterialCommunityIcons, Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useThemeColors } from "@/constants/colors";
 import { useRoute } from "@/lib/route-context";
+import { AlertHistoryEntry, DailyReport } from "@/lib/types";
+import { loadAlertHistory, loadDailyReports, upsertDailyReport } from "@/lib/storage";
+import { fetch } from "expo/fetch";
+import { getApiUrl } from "@/lib/query-client";
+import * as FileSystem from "expo-file-system";
+import * as Sharing from "expo-sharing";
+import DatePickerModal from "@/components/DatePickerModal";
 
 function formatVND(amount: number): string {
   return amount.toLocaleString("vi-VN") + "d";
@@ -22,10 +30,195 @@ export default function ReportScreen() {
   const colorScheme = useColorScheme();
   const colors = useThemeColors(colorScheme);
   const insets = useSafeAreaInsets();
-  const { getDaySummary, clearCompleted, items } = useRoute();
+  const { getDaySummary, clearCompleted, undoClearCompleted, canUndoClear } = useRoute();
+  const [todayAlertHistory, setTodayAlertHistory] = useState<AlertHistoryEntry[]>([]);
+  const [selectedDateISO, setSelectedDateISO] = useState<string>(new Date().toISOString().slice(0, 10));
+  const [dailyReport, setDailyReport] = useState<DailyReport | null>(null);
+  const [loadingReport, setLoadingReport] = useState(false);
+  const [errorReport, setErrorReport] = useState<string | null>(null);
+  const [datePickerVisible, setDatePickerVisible] = useState(false);
 
-  const summary = getDaySummary();
+  const summary = useMemo(() => getDaySummary(), [getDaySummary]);
   const webTopInset = Platform.OS === "web" ? 67 : 0;
+
+  useEffect(() => {
+    const loadHistory = async () => {
+      const all = await loadAlertHistory();
+      const now = new Date();
+      const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      const endOfDay = startOfDay + 24 * 60 * 60 * 1000;
+      const filtered = all.filter(
+        (entry) => entry.createdAt >= startOfDay && entry.createdAt < endOfDay
+      );
+      const sorted = [...filtered].sort((a, b) => b.createdAt - a.createdAt);
+      setTodayAlertHistory(sorted);
+    };
+    loadHistory();
+  }, []);
+
+  const loadDailyReportSelected = useCallback(async () => {
+    setLoadingReport(true);
+    setErrorReport(null);
+    try {
+      const localReports = await loadDailyReports();
+      const found = localReports.find((r) => r.dateISO === selectedDateISO);
+      if (found) {
+        setDailyReport(found);
+        return;
+      }
+      const api = getApiUrl();
+      if (api) {
+        try {
+          const res = await fetch(`${api}api/reports/${selectedDateISO}`);
+          if (res.ok) {
+            const data = (await res.json()) as DailyReport;
+            setDailyReport(data);
+            return;
+          }
+        } catch {}
+      }
+      const isToday = selectedDateISO === new Date().toISOString().slice(0, 10);
+      if (isToday) {
+        const computed: DailyReport = {
+          dateISO: selectedDateISO,
+          summary,
+          alertCount: todayAlertHistory.length,
+          cargoItems: summary.totalCargo,
+          passengerItems: summary.totalPassengers,
+          meta: { generatedAt: Date.now() },
+        };
+        setDailyReport(computed);
+        await upsertDailyReport(computed);
+        if (api) {
+          try {
+            const res = await fetch(`${api}api/reports`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(computed),
+            });
+            res.ok;
+          } catch {}
+        }
+      } else {
+        setDailyReport(null);
+        setErrorReport("Khong co du lieu bao cao cho ngay nay");
+      }
+    } finally {
+      setLoadingReport(false);
+    }
+  }, [selectedDateISO, summary, todayAlertHistory]);
+
+  useEffect(() => {
+    loadDailyReportSelected();
+  }, [loadDailyReportSelected]);
+
+  const goPrevDay = useCallback(() => {
+    const d = new Date(selectedDateISO);
+    d.setDate(d.getDate() - 1);
+    setSelectedDateISO(d.toISOString().slice(0, 10));
+  }, [selectedDateISO]);
+
+  const goNextDay = useCallback(() => {
+    const d = new Date(selectedDateISO);
+    d.setDate(d.getDate() + 1);
+    setSelectedDateISO(d.toISOString().slice(0, 10));
+  }, [selectedDateISO]);
+
+  const openDatePicker = useCallback(() => {
+    setDatePickerVisible(true);
+  }, []);
+  const closeDatePicker = useCallback(() => {
+    setDatePickerVisible(false);
+  }, []);
+  const selectDateFromPicker = useCallback(
+    (dateISO: string) => {
+      setSelectedDateISO(dateISO);
+      setDatePickerVisible(false);
+    },
+    []
+  );
+
+  const exportCSV = useCallback(async () => {
+    try {
+      const filename = `report-${selectedDateISO}.csv`;
+      const api = getApiUrl();
+      if (Platform.OS === "web") {
+        let text = "";
+        if (api) {
+          try {
+            const res = await fetch(`${api}api/reports/${selectedDateISO}/export?format=csv`);
+            if (res.ok) {
+              text = await res.text();
+            }
+          } catch {}
+        }
+        if (!text) {
+          const lines = [
+            ["Date", selectedDateISO],
+            ["TotalItems", String(summary.totalItems)],
+            ["CompletedItems", String(summary.completedItems)],
+            ["Cargo", String(summary.totalCargo)],
+            ["Passengers", String(summary.totalPassengers)],
+            ["TotalFeeCollected", String(summary.totalFeeCollected)],
+            ["TotalFeeExpected", String(summary.totalFeeExpected)],
+            ["Alerts", String(todayAlertHistory.length)],
+          ];
+          text = lines.map((r) => r.join(",")).join("\n");
+        }
+        const blob = new Blob([text], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        return;
+      } else {
+        let csvText = "";
+        if (api) {
+          try {
+            const res = await fetch(`${api}api/reports/${selectedDateISO}/export?format=csv`);
+            if (res.ok) {
+              csvText = await res.text();
+            }
+          } catch {}
+        }
+        if (!csvText) {
+          const lines = [
+            ["Date", selectedDateISO],
+            ["TotalItems", String(summary.totalItems)],
+            ["CompletedItems", String(summary.completedItems)],
+            ["Cargo", String(summary.totalCargo)],
+            ["Passengers", String(summary.totalPassengers)],
+            ["TotalFeeCollected", String(summary.totalFeeCollected)],
+            ["TotalFeeExpected", String(summary.totalFeeExpected)],
+            ["Alerts", String(todayAlertHistory.length)],
+          ];
+          csvText = lines.map((r) => r.join(",")).join("\n");
+        }
+        const baseDir =
+          (((FileSystem as any).cacheDirectory as string | null) ||
+            ((FileSystem as any).documentDirectory as string | null) ||
+            "") as string;
+        const uri = `${baseDir}${filename}`;
+        await FileSystem.writeAsStringAsync(uri, csvText);
+        const canShare = await Sharing.isAvailableAsync();
+        if (canShare) {
+          await Sharing.shareAsync(uri, {
+            mimeType: "text/csv",
+            dialogTitle: `Chia sẻ ${filename}`,
+          });
+        } else {
+          Alert.alert("Da luu file", `Duong dan: ${uri}`);
+        }
+        return;
+      }
+    } catch {
+      Alert.alert("Loi", "Khong the tai file bao cao");
+    }
+  }, [selectedDateISO]);
 
   const completionRate =
     summary.totalItems > 0
@@ -52,18 +245,48 @@ export default function ReportScreen() {
         <Pressable onPress={() => router.back()} hitSlop={12}>
           <Ionicons name="arrow-back" size={24} color={colors.text} />
         </Pressable>
-        <Text style={[styles.headerTitle, { color: colors.text }]}>Bao cao</Text>
-        <View style={{ width: 24 }} />
+        <View style={{ flex: 1, alignItems: "center" }}>
+          <Text style={[styles.headerTitle, { color: colors.text }]}>Bao cao</Text>
+          <Text style={[styles.headerSubtitle, { color: colors.textSecondary }]}>{selectedDateISO}</Text>
+        </View>
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <Pressable onPress={goPrevDay} hitSlop={12}>
+            <Ionicons name="chevron-back" size={22} color={colors.text} />
+          </Pressable>
+          <Pressable onPress={goNextDay} hitSlop={12}>
+            <Ionicons name="chevron-forward" size={22} color={colors.text} />
+          </Pressable>
+          <Pressable onPress={openDatePicker} hitSlop={12}>
+            <Ionicons name="calendar" size={20} color={colors.text} />
+          </Pressable>
+          <Pressable onPress={exportCSV} hitSlop={12}>
+            <Feather name="download" size={20} color={colors.text} />
+          </Pressable>
+        </View>
       </View>
 
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 40 }]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={[styles.dateCard, { backgroundColor: colors.primary }]}>
-          <Ionicons name="calendar" size={20} color="rgba(255,255,255,0.7)" />
-          <Text style={styles.dateText}>{summary.date}</Text>
-        </View>
+        {loadingReport ? (
+          <View style={[styles.dateCard, { backgroundColor: colors.primary }]}>
+            <Ionicons name="calendar" size={20} color="rgba(255,255,255,0.7)" />
+            <Text style={styles.dateText}>Dang tai...</Text>
+          </View>
+        ) : errorReport ? (
+          <View style={[styles.dateCard, { backgroundColor: colors.warning }]}>
+            <Ionicons name="alert-circle" size={20} color="#fff" />
+            <Text style={styles.dateText}>{errorReport}</Text>
+          </View>
+        ) : (
+          <View style={[styles.dateCard, { backgroundColor: colors.primary }]}>
+            <Ionicons name="calendar" size={20} color="rgba(255,255,255,0.7)" />
+            <Pressable onPress={openDatePicker} hitSlop={8}>
+              <Text style={styles.dateText}>{selectedDateISO}</Text>
+            </Pressable>
+          </View>
+        )}
 
         <View style={[styles.mainStats, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
           <View style={styles.mainStatRow}>
@@ -145,6 +368,64 @@ export default function ReportScreen() {
           </View>
         </View>
 
+        {todayAlertHistory.length > 0 && (
+          <View
+            style={[
+              styles.alertHistoryCard,
+              { backgroundColor: colors.card, borderColor: colors.cardBorder },
+            ]}
+          >
+            <View style={styles.alertHistoryHeader}>
+              <View style={styles.alertHistoryHeaderLeft}>
+                <Ionicons name="notifications-outline" size={20} color={colors.accent} />
+                <Text style={[styles.alertHistoryTitle, { color: colors.text }]}>
+                  Lich su canh bao hom nay
+                </Text>
+              </View>
+              <Text style={[styles.alertHistoryCount, { color: colors.textSecondary }]}>
+                {todayAlertHistory.length}
+              </Text>
+            </View>
+            {todayAlertHistory.slice(0, 10).map((entry) => {
+              const time = new Date(entry.createdAt).toLocaleTimeString("vi-VN", {
+                hour: "2-digit",
+                minute: "2-digit",
+              });
+              const distanceKm = entry.distanceKm;
+              const distanceText =
+                distanceKm < 1
+                  ? Math.round(distanceKm * 1000) + "m"
+                  : distanceKm.toFixed(1).replace(/\.0$/, "") + "km";
+              const iconName =
+                entry.itemType === "cargo" ? "cube-outline" : "person-outline";
+              const iconColor =
+                entry.itemType === "cargo" ? colors.cargo : colors.passenger;
+              return (
+                <View key={entry.id} style={styles.alertHistoryItem}>
+                  <Ionicons name={iconName} size={18} color={iconColor} />
+                  <View style={styles.alertHistoryItemText}>
+                    <Text
+                      style={[styles.alertHistoryItemTitle, { color: colors.text }]}
+                      numberOfLines={1}
+                    >
+                      {entry.itemName}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.alertHistoryItemSubtitle,
+                        { color: colors.textSecondary },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      Cach {distanceText} • {time}
+                    </Text>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        )}
+
         {summary.completedItems > 0 && (
           <Pressable
             onPress={clearCompleted}
@@ -163,7 +444,31 @@ export default function ReportScreen() {
             </Text>
           </Pressable>
         )}
+        {canUndoClear && (
+          <Pressable
+            onPress={undoClearCompleted}
+            style={({ pressed }) => [
+              styles.clearBtn,
+              {
+                backgroundColor: colors.inputBg,
+                borderColor: colors.inputBorder,
+                opacity: pressed ? 0.8 : 1,
+              },
+            ]}
+          >
+            <Ionicons name="arrow-undo-outline" size={18} color={colors.textSecondary} />
+            <Text style={[styles.clearBtnText, { color: colors.textSecondary }]}>
+              Hoan tac xoa muc da hoan thanh
+            </Text>
+          </Pressable>
+        )}
       </ScrollView>
+      <DatePickerModal
+        visible={datePickerVisible}
+        initialDateISO={selectedDateISO}
+        onClose={closeDatePicker}
+        onSelect={selectDateFromPicker}
+      />
     </View>
   );
 }
@@ -183,6 +488,11 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 20,
     fontFamily: "Inter_700Bold",
+  },
+  headerSubtitle: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    marginTop: 2,
   },
   content: {
     padding: 16,
@@ -294,5 +604,45 @@ const styles = StyleSheet.create({
   clearBtnText: {
     fontSize: 15,
     fontFamily: "Inter_600SemiBold",
+  },
+  alertHistoryCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 16,
+    gap: 10,
+  },
+  alertHistoryHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  alertHistoryHeaderLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  alertHistoryTitle: {
+    fontSize: 15,
+    fontFamily: "Inter_600SemiBold",
+  },
+  alertHistoryCount: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+  },
+  alertHistoryItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  alertHistoryItemText: {
+    flex: 1,
+  },
+  alertHistoryItemTitle: {
+    fontSize: 14,
+    fontFamily: "Inter_500Medium",
+  },
+  alertHistoryItemSubtitle: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
   },
 });

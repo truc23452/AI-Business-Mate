@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback, useRef } from "react";
+import React, { useState, useMemo, useCallback } from "react";
 import {
   StyleSheet,
   View,
@@ -20,7 +20,6 @@ import {
   formatAddress,
   Province,
   District,
-  Ward,
 } from "@/lib/vietnam-address-data";
 
 type PickerStep = "province" | "district" | "ward";

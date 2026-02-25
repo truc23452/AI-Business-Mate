@@ -15,7 +15,13 @@
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.myapp"
+      "bundleIdentifier": "com.myapp",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Ung dung can truy cap vi tri de canh bao khi sap den diem don/giao.",
+        "NSLocationAlwaysUsageDescription": "Ung dung can truy cap vi tri trong nen de canh bao khi sap den diem don/giao ngay ca khi man hinh tat.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Ung dung can truy cap vi tri trong nen de canh bao khi sap den diem don/giao ngay ca khi man hinh tat.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.myapp",
@@ -24,7 +30,18 @@
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
-      }
+      },
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "FOREGROUND_SERVICE",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_LOCATION"
+      ]
     },
     "web": {
       "favicon": "./assets/images/favicon.png"
@@ -37,11 +54,27 @@
         }
       ],
       "expo-font",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Ung dung can truy cap vi tri trong nen de canh bao khi sap den diem don/giao ngay ca khi man hinh tat.",
+          "isAndroidBackgroundLocationEnabled": true
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {
+        "origin": "https://replit.com/"
+      },
+      "eas": {
+        "projectId": "957f6d93-ff1c-42ae-a4a0-377811ade7dd"
+      }
+    },
+    "owner": "cicicici1234"
   }
 }
